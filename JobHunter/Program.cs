@@ -29,13 +29,14 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options => {
 .AddDefaultTokenProviders();
 
  builder.Services.AddAutoMapper(typeof(JobHunter.Application.Mappings.JobApplicationProfile).Assembly);
-builder.Services.AddStackExchangeRedisCache(options =>
-{
-    options.Configuration = "redis-15455.c80.us-east-1-2.ec2.cloud.redislabs.com:15455,password=semFuADD3VugCBOmH6Z5xrsCDY9RWyYG,ssl=false";
-    options.InstanceName = "JobHunter_";
-});
+//builder.Services.AddStackExchangeRedisCache(options =>
+//{
+//    options.Configuration = "redis-15455.c80.us-east-1-2.ec2.cloud.redislabs.com:15455,password=semFuADD3VugCBOmH6Z5xrsCDY9RWyYG,ssl=false";
+//    options.InstanceName = "JobHunter_";
 
- builder.Services.AddScoped<IEmailService, EmailService>();  
+//});
+builder.Services.AddDistributedMemoryCache();
+builder.Services.AddScoped<IEmailService, EmailService>();  
 builder.Services.AddScoped<INotificationHubService, NotificationHubService>(); 
 
 builder.Services.AddScoped<DailyDigestService>();
