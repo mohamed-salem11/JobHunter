@@ -1,23 +1,23 @@
-﻿using JobHunter.Data;
-using JobHunter.Models;
-using JobHunter.ViewModels;
+﻿using JobHunter.Application.Services;
+using JobHunter.Domain.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 
-namespace JobHunter.Controllers
+namespace JobHunter.Presentation.Controllers
 {
     public class ProfileController : Controller
     {
-        private readonly JobHunterContext _context;
+        private readonly UserInterestService _interestService;
         private readonly UserManager<ApplicationUser> _userManager;
 
-        public ProfileController(JobHunterContext context, UserManager<ApplicationUser> userManager)
+        public ProfileController(
+            UserInterestService interestService,
+            UserManager<ApplicationUser> userManager)
         {
-            _context = context;
+            _interestService = interestService;
             _userManager = userManager;
         }
 
-   
         public IActionResult SetupInterests()
         {
             return View();
@@ -27,40 +27,19 @@ namespace JobHunter.Controllers
         public async Task<IActionResult> SetupInterests(List<string> selectedInterests)
         {
             var user = await _userManager.GetUserAsync(User);
-             
-            var interests = selectedInterests
-                .Where(i => !string.IsNullOrWhiteSpace(i))
-                .Take(3)
-                .ToList();
-
-            foreach (var interest in interests)
-            {
-                _context.UserInterests.Add(new UserInterest
-                {
-                    UserId = user.Id,
-                    Interest = interest
-                });
-            }
-
-            await _context.SaveChangesAsync();          
+            await _interestService.SetupInterestsAsync(user.Id, selectedInterests);
             return RedirectToAction("SetupInterestsConfirmation");
-
         }
+
         public IActionResult SetupInterestsConfirmation()
         {
             return View();
         }
 
-        
         public async Task<IActionResult> EditInterests()
         {
             var user = await _userManager.GetUserAsync(User);
-
-            var interests = _context.UserInterests
-                .Where(ui => ui.UserId == user.Id)
-                .Select(ui => ui.Interest)
-                .ToList();
-
+            var interests = await _interestService.GetInterestsAsync(user.Id);
             return View(interests);
         }
 
@@ -68,34 +47,9 @@ namespace JobHunter.Controllers
         public async Task<IActionResult> EditInterests(List<string> updatedInterests)
         {
             var user = await _userManager.GetUserAsync(User);
-
-            var existingInterests = _context.UserInterests
-                .Where(ui => ui.UserId == user.Id)
-                .ToList();
-
-            _context.UserInterests.RemoveRange(existingInterests);
-
-            var interests = updatedInterests
-                .Where(i => !string.IsNullOrWhiteSpace(i))
-                .Take(3)
-                .ToList();
-
-            foreach (var interest in interests)
-            {
-                _context.UserInterests.Add(new UserInterest
-                {
-                    UserId = user.Id,
-                    Interest = interest
-                });
-            }
-
-            await _context.SaveChangesAsync();
+            await _interestService.UpdateInterestsAsync(user.Id, updatedInterests);
             TempData["SuccessMessage"] = "Saved";
-            return RedirectToAction("AllJobs", "Jobs"); 
-
+            return RedirectToAction("AllJobs", "Jobs");
         }
-
-
     }
-
 }

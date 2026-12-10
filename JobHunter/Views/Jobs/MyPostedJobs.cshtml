@@ -1,4 +1,5 @@
-﻿@model IEnumerable<JobHunter.Models.Job>
+﻿@model IEnumerable<JobHunter.Domain.Entities.Job>
+ 
 
 @{
     ViewData["Title"] = "My Posted Jobs";
@@ -15,7 +16,7 @@
 }
 
 <style>
- 
+    /* ✅ استايلاتك الأصلية كما هي */
     .jobs-header {
         background: linear-gradient(135deg, #5f9ea0 0%, #2c3e50 100%);
         padding: 50px 20px;
@@ -37,7 +38,7 @@
         opacity: 0.9;
         margin-top: 10px;
     }
- 
+
     .action-bar {
         margin-bottom: 30px;
         padding: 0 10px;
@@ -53,14 +54,13 @@
         transition: all 0.3s ease;
     }
 
-  
     .jobs-container {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
         gap: 25px;
         padding: 10px;
     }
- 
+
     .job-box {
         background: white;
         border-radius: 15px;
@@ -68,7 +68,7 @@
         display: flex;
         flex-direction: column;
         height: 100%;
-        overflow: hidden;
+        overflow: visible; /* تعديل لظهور المنيو */
         transition: transform 0.3s ease;
         position: relative;
     }
@@ -82,6 +82,8 @@
     .image-wrapper {
         height: 200px;
         position: relative;
+        overflow: hidden;
+        border-radius: 15px 15px 0 0;
     }
 
     .job-image {
@@ -125,55 +127,64 @@
         flex-grow: 1;
     }
 
-   
-    .action-buttons-container {
+    /* ✅ استايل المنيو الجديد فقط */
+    .three-dots-btn {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        background: rgba(0,0,0,0.5);
+        border: none;
+        border-radius: 50%;
+        width: 34px;
+        height: 34px;
+        color: white;
         display: flex;
-        flex-direction: column;
-        gap: 10px;
-        margin-top: auto;
-        padding-top: 15px;
-        border-top: 1px solid #f0f0f0;
+        align-items: center;
+        justify-content: center;
+        z-index: 10;
+        cursor: pointer;
     }
 
-    .edit-delete-row {
-        display: flex;
-        gap: 10px;
+    .dots-dropdown {
+        display: none;
+        position: absolute;
+        top: 45px;
+        left: 10px;
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        z-index: 100;
+        min-width: 120px;
     }
 
-    .btn-action-base {
-        text-align: center;
-        padding: 10px;
-        border-radius: 10px;
-        text-decoration: none;
-        font-size: 0.9rem;
-        font-weight: 700;
-        transition: all 0.3s;
-    }
+        .dots-dropdown.show {
+            display: block;
+        }
 
-   
-    .btn-edit-item {
-        flex: 1;
-        background-color: white;
-        color: #2c3e50 !important;
-        border: 1px solid #ddd;
-    }
+        .dots-dropdown a {
+            display: block;
+            padding: 10px 15px;
+            text-decoration: none;
+            color: #333;
+            font-size: 0.9rem;
+        }
 
-    .btn-delete-item {
-        flex: 1;
-        background-color: #fff1f0;
-        color: #e74c3c !important;
-        border: 1px solid #ffa39e;
-    }
- 
+            .dots-dropdown a:hover {
+                background: #f8f9fa;
+            }
+
+    /* ✅ زرار View Applications مكانه زي ما هو */
     .btn-view-apps-item {
         width: 100%;
         background-color: cadetblue;
         color: white !important;
+        text-align: center;
+        padding: 12px;
+        border-radius: 10px;
+        text-decoration: none;
+        font-weight: 700;
+        display: block;
     }
-
-        .btn-view-apps-item:hover {
-            background-color: #4a7c7e;
-        }
 </style>
 
 <div class="jobs-header">
@@ -191,6 +202,15 @@
     @foreach (var item in Model)
     {
         <div class="job-box">
+            <button class="three-dots-btn" onclick="toggleMenu(event, 'menu-@item.Id')">
+                <i class="bi bi-three-dots-vertical"></i>
+            </button>
+
+            <div class="dots-dropdown" id="menu-@item.Id">
+                <a asp-action="Edit" asp-route-id="@item.Id">Edit</a>
+                <a asp-action="Delete" asp-route-id="@item.Id" style="color: red;">Delete</a>
+            </div>
+
             <div class="image-wrapper">
                 <img src="@(string.IsNullOrEmpty(item.ImagePath) ? "/images/default-job.png" : item.ImagePath)" class="job-image" />
                 <div class="time-badge">
@@ -200,23 +220,13 @@
 
             <div class="job-content">
                 <div class="job-title">@item.JobTitle</div>
-
                 <div class="job-requirements">
                     <strong>Requirements:</strong><br />
                     @item.Requirements
                 </div>
 
-                <div class="action-buttons-container">
-                    <div class="edit-delete-row">
-                        <a asp-action="Edit" asp-route-id="@item.Id" class="btn-action-base btn-edit-item">
-                            Edit
-                        </a>
-                        <a asp-action="Delete" asp-route-id="@item.Id" class="btn-action-base btn-delete-item">
-                            Delete
-                        </a>
-                    </div>
-
-                    <a asp-action="ViewApplications" asp-route-id="@item.Id" class="btn-action-base btn-view-apps-item">
+                <div class="action-buttons-container" style="margin-top: auto;">
+                    <a asp-action="ViewApplications" asp-route-id="@item.Id" class="btn-view-apps-item">
                         View Applications
                     </a>
                 </div>
@@ -224,3 +234,20 @@
         </div>
     }
 </div>
+
+<script>
+    function toggleMenu(event, id) {
+        event.stopPropagation();
+        // قفل أي منيو تانية
+        document.querySelectorAll('.dots-dropdown').forEach(el => {
+            if(el.id !== id) el.classList.remove('show');
+        });
+        // فتح المنيو الحالية
+        document.getElementById(id).classList.toggle('show');
+    }
+
+    // قفل المنيو عند الضغط في أي مكان
+    document.addEventListener('click', () => {
+        document.querySelectorAll('.dots-dropdown').forEach(el => el.classList.remove('show'));
+    });
+</script>

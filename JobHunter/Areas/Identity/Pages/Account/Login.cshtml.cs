@@ -1,5 +1,4 @@
-﻿using JobHunter.Data;
-using JobHunter.Models;
+﻿using JobHunter.Domain.Entities;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -8,8 +7,9 @@ using Microsoft.Extensions.Logging;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
+using System.Net.NetworkInformation;
 using System.Threading.Tasks;
-
+ using JobHunter.Infrastructure.Data;
 namespace JobHunter.Areas.Identity.Pages.Account
 {
     public class LoginModel : PageModel

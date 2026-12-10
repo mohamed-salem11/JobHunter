@@ -1,0 +1,265 @@
+﻿@model JobHunter.Domain.Entities.Job
+
+@{
+    ViewData["Title"] = "Job Details";
+    string GetTimeAgo(DateTime postedDate)
+    {
+        var diff = DateTime.Now - postedDate;
+        if (diff.TotalMinutes < 1) return "Just now";
+        if (diff.TotalMinutes < 60) return $"{(int)diff.TotalMinutes}m ago";
+        if (diff.TotalHours < 24) return $"{(int)diff.TotalHours}h ago";
+        if (diff.TotalDays < 30) return $"{(int)diff.TotalDays}d ago";
+        return postedDate.ToString("MMM dd, yyyy");
+    }
+
+    var appliedIds = ViewBag.AppliedJobIds as List<int> ?? new List<int>();
+    var currentUserId = ViewBag.CurrentUserId as string;
+}
+
+<style>
+    /* كل الـ CSS اللي بعتهولي بدون أي تغيير */
+    .jobs-header {
+        background: linear-gradient(135deg, #5f9ea0 0%, #2c3e50 100%);
+        padding: 60px 20px;
+        border-radius: 20px;
+        margin-bottom: 40px;
+        color: white;
+        text-align: center;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+        position: relative;
+    }
+
+    .job-box {
+        background: white;
+        border-radius: 15px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        border: 1px solid #eee;
+        position: relative;
+        /* الحفاظ على الحجم الطبيعي للكارت */
+        width: 320px;
+        margin: 0 auto 50px auto;
+    }
+
+    .image-wrapper {
+        position: relative;
+        height: 200px;
+        overflow: hidden;
+    }
+
+    .job-image {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .time-badge {
+        position: absolute;
+        bottom: 10px;
+        right: 10px;
+        background: rgba(0, 0, 0, 0.65);
+        color: white;
+        padding: 5px 15px;
+        border-radius: 20px;
+        font-size: 0.8rem;
+        backdrop-filter: blur(5px);
+        font-weight: 500;
+    }
+
+    .job-content {
+        padding: 20px;
+        flex-grow: 1;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .job-title {
+        font-size: 1.4rem;
+        font-weight: 700;
+        color: #2c3e50;
+        margin-bottom: 12px;
+    }
+
+    .job-requirements {
+        font-size: 0.95rem;
+        color: #666;
+        margin-bottom: 20px;
+        white-space: pre-wrap;
+    }
+
+    .btn-apply, .btn-view-apps {
+        display: block;
+        width: 100%;
+        background-color: cadetblue;
+        color: white !important;
+        text-align: center;
+        padding: 12px;
+        border-radius: 10px;
+        text-decoration: none;
+        font-weight: 700;
+        transition: background 0.3s;
+    }
+
+    .applied-status-badge {
+        text-align: center;
+        padding: 12px;
+        border-radius: 10px;
+        font-weight: 700;
+        border: 2px solid cadetblue;
+        color: cadetblue;
+        background-color: rgba(95, 158, 160, 0.05);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        text-transform: uppercase;
+        font-size: 0.85rem;
+    }
+
+    .three-dots-btn {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        background: rgba(0,0,0,0.55);
+        border: none;
+        border-radius: 50%;
+        width: 34px;
+        height: 34px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        z-index: 10;
+        backdrop-filter: blur(5px);
+        color: white;
+        font-size: 1.1rem;
+    }
+
+    .dots-dropdown {
+        display: none;
+        position: absolute;
+        top: 50px;
+        left: 10px;
+        background: white;
+        border-radius: 10px;
+        box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+        z-index: 100;
+        min-width: 170px;
+        overflow: hidden;
+    }
+
+        .dots-dropdown.show {
+            display: block;
+        }
+
+        .dots-dropdown a {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 11px 16px;
+            text-decoration: none;
+            font-size: 0.9rem;
+            color: #2c3e50;
+        }
+</style>
+
+<div class="jobs-header">
+    <div class="header-content">
+        <h1>Welcome to JobHunter</h1>
+        <p>Job Details View</p>
+    </div>
+</div>
+
+<div class="job-box">
+    <div class="image-wrapper">
+        @if (!string.IsNullOrEmpty(Model.ImagePath))
+        {
+            <img src="@Model.ImagePath" alt="Job Image" class="job-image" />
+        }
+        else
+        {
+            <img src="/images/default-job.png" alt="No Image" class="job-image" />
+        }
+        <div class="time-badge">
+            <i class="far fa-clock"></i> @GetTimeAgo(Model.PostedDate)
+        </div>
+
+        <!-- رجعنا الـ Three Dots بنفس الـ ID والمنطق -->
+        <button class="three-dots-btn" onclick="toggleDots(event, 'dots-@Model.Id')">
+            <i class="bi bi-three-dots-vertical"></i>
+        </button>
+
+        <div class="dots-dropdown" id="dots-@Model.Id">
+        
+            @if (User.Identity.IsAuthenticated && (Model.CreatedById == currentUserId || User.IsInRole("Admin")))
+            {
+                <a asp-action="Delete" asp-route-id="@Model.Id" class="text-danger"><i class="bi bi-trash"></i> delete</a>
+                @if (User.Identity.IsAuthenticated && (Model.CreatedById == currentUserId))
+                    {
+                    <a asp-action="Edit" asp-route-id="@Model.Id"><i class="bi bi-pencil"></i> edit</a>
+
+                    }
+              }
+            else
+            {
+                <a asp-controller="Reports" asp-action="Create" asp-route-jobId="@Model.Id">
+                    <i class="bi bi-flag"></i> Report
+                </a>
+            }
+        </div>
+    </div>
+
+    <div class="job-content">
+        <div class="job-title">@Model.JobTitle</div>
+        <div class="job-requirements">
+            <strong>Requirements:</strong><br />
+            @Model.Requirements
+        </div>
+
+        <div class="job-button-container">
+            @if (User.Identity.IsAuthenticated && Model.CreatedById == currentUserId)
+            {
+                <a asp-action="ViewApplications" asp-route-id="@Model.Id" class="btn-view-apps">
+                    <i class="bi bi-people"></i> View Applications
+                </a>
+            }
+            else
+            {
+    @if (!User.IsInRole("Admin"))
+    {
+                @if (appliedIds.Contains(Model.Id))
+                {
+                    <div class="applied-status-badge">
+                        <i class="fas fa-check-circle"></i> Already Applied
+                    </div>
+                }
+                else
+                {
+                    <a asp-action="Apply" asp-route-id="@Model.Id" class="btn-apply">Apply Now</a>
+                }
+    }
+            }
+        </div>
+    </div>
+</div>
+
+<div class="text-center mb-5">
+    <a asp-action="AllJobs" class="btn btn-link text-decoration-none" style="color: cadetblue;">
+        <i class="bi bi-arrow-left"></i> Back to Jobs List
+    </a>
+</div>
+
+<script>
+    function toggleDots(event, id) {
+        event.stopPropagation();
+        document.querySelectorAll('.dots-dropdown').forEach(d => {
+            if (d.id !== id) d.classList.remove('show');
+        });
+        document.getElementById(id).classList.toggle('show');
+    }
+    document.addEventListener('click', function () {
+        document.querySelectorAll('.dots-dropdown').forEach(d => d.classList.remove('show'));
+    });
+</script>

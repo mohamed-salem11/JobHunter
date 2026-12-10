@@ -1,0 +1,68 @@
+﻿@model JobHunter.Domain.Entities.Report
+
+
+@{
+    ViewData["Title"] = "Report Job";
+}
+
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-7">
+            <div class="card shadow border-0 overflow-hidden">
+                <div class="card-header text-white text-center py-3" style="background-color: cadetblue;">
+                    <h4 class="mb-0">
+                        <i class="fa-solid fa-triangle-exclamation me-2"></i>
+                        Submit a Report
+                    </h4>
+                </div>
+
+                <div class="card-body p-4 bg-light">
+                    <div class="alert alert-info border-0 shadow-sm mb-4" style="background-color: rgba(95, 158, 160, 0.1); color: #2c4f50;">
+                        <i class="fa-solid fa-circle-info me-2"></i>
+                        Please explain the reason for the report clearly (e.g., fake job, inappropriate content, or unprofessional behavior).
+                    </div>
+
+                    <form asp-action="Create" method="post">
+                        <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+                        <input type="hidden" asp-for="JobId" />
+
+                        <div class="mb-4">
+                            <label asp-for="Description" class="form-label fw-bold" style="color: cadetblue;">Issue Description</label>
+                            <textarea asp-for="Description" class="form-control border-0 shadow-sm" rows="6"
+                                      placeholder="Describe the problem here..."
+                                      style="resize: none; border-radius: 10px;"></textarea>
+                            <span asp-validation-for="Description" class="text-danger small"></span>
+                        </div>
+
+                        <div class="row g-2">
+                            <div class="col-8">
+                                <button type="submit" class="btn w-100 text-white shadow-sm"
+                                        style="background-color: cadetblue; height: 45px; border-radius: 8px;">
+                                    <i class="fa-solid fa-paper-plane me-2"></i> Submit Report
+                                </button>
+                            </div>
+                            <div class="col-4">
+                                <a asp-controller="Jobs" asp-action="Details" asp-route-id="@Model.JobId"
+                                   class="btn btn-white w-100 border shadow-sm"
+                                   style="height: 45px; border-radius: 8px;">
+                                    Cancel
+                                </a>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="card-footer bg-white border-0 text-center py-3">
+                    <small class="text-muted">Your report will be reviewed by our admin team as soon as possible.</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}

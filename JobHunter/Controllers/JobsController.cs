@@ -1,47 +1,54 @@
 ﻿using AutoMapper;
 using iTextSharp.text.pdf;
-using JobHunter.Data;
-using JobHunter.Models;
-using JobHunter.ViewModels;
+using JobHunter.Application.DTOs;
+using JobHunter.Application.Services;
+using JobHunter.Domain.Entities;
+using JobHunter.Hubs;
+using JobHunter.Infrastructure.Data;
+using JobHunter;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
-using Microsoft.Identity.Client;
-using Microsoft.VisualBasic;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Security.Claims;
 using System.Text;
-using System.Text.RegularExpressions;
-using System.Threading.Tasks;
-using pdfParser = iTextSharp.text.pdf.parser;
+using JobHunter.Domain.Interfaces;
 using System.Text.Json;
-namespace JobHunter.Controllers
+using System.Text.RegularExpressions;
+using pdfParser = iTextSharp.text.pdf.parser;
+
+namespace JobHunter.Presentation.Controllers
 {
     public class JobsController : Controller
     {
         private readonly UserManager<ApplicationUser> _userManager;
-        private readonly JobHunterContext _context;
+        private readonly JobService _jobService;
         private readonly IWebHostEnvironment _env;
         private readonly IMapper _mapper;
         private readonly IDistributedCache _cache;
-        private readonly EmailService _emailService;
+        private readonly IEmailService _emailService;
+        private readonly IHubContext<NotificationHub> _hubContext;
+        private readonly JobHunterContext _context;
 
-        public JobsController(UserManager<ApplicationUser> userManager, JobHunterContext context, EmailService emailService, IDistributedCache cache, IWebHostEnvironment env, IMapper mapper)
+        public JobsController(
+            UserManager<ApplicationUser> userManager,
+            JobService jobService,
+            JobHunterContext context,
+            IHubContext<NotificationHub> hubContext,
+            IEmailService emailService,
+            IDistributedCache cache,
+            IWebHostEnvironment env,
+            IMapper mapper)
         {
-
             _userManager = userManager;
+            _jobService = jobService;
             _context = context;
             _env = env;
             _mapper = mapper;
             _cache = cache;
             _emailService = emailService;
-
+            _hubContext = hubContext;
         }
 
         public async Task<IActionResult> AllJobs(int page = 1)
@@ -56,36 +63,31 @@ namespace JobHunter.Controllers
 
             if (string.IsNullOrEmpty(cachedJobs))
             {
-                var jobsQuery = _context.Jobs.OrderByDescending(j => j.PostedDate);
+                var allJobs = await _jobService.GetAllJobsAsync();
 
                 if (user != null)
-                { 
+                {
                     var userInterests = await _context.UserInterests
                         .Where(ui => ui.UserId == user.Id)
                         .Select(ui => ui.Interest.ToLower())
                         .ToListAsync();
-                     
-                    var allJobs = await jobsQuery.ToListAsync();
-                     
+
                     jobs = allJobs
                         .OrderByDescending(j =>
                             userInterests.Count(interest =>
-                                (j.JobTitle?.ToLower().Contains(interest) ?? false) ||                           
+                                (j.JobTitle?.ToLower().Contains(interest) ?? false) ||
                                 interest.Split(' ').Any(word =>
-                                    (j.JobTitle?.ToLower().Contains(word) ?? false) 
-                                  
+                                    (j.JobTitle?.ToLower().Contains(word) ?? false)
                                 )
                             )
-                        ) 
-                        .ThenByDescending(j => j.PostedDate)  
+                        )
+                        .ThenByDescending(j => j.PostedDate)
                         .ToList();
                 }
                 else
                 {
-                    jobs = await jobsQuery.ToListAsync();
+                    jobs = allJobs;
                 }
-
-
 
                 var totalJobs = jobs.Count;
                 var serialized = JsonSerializer.Serialize(jobs);
@@ -103,9 +105,9 @@ namespace JobHunter.Controllers
                 var totalJobs = jobs.Count;
                 ViewBag.TotalPages = (int)Math.Ceiling(totalJobs / (double)pageSize);
             }
- 
+
             jobs = jobs.Skip((page - 1) * pageSize).Take(pageSize).ToList();
- 
+
             if (user != null)
             {
                 var appliedJobIds = await _context.Applications
@@ -125,23 +127,50 @@ namespace JobHunter.Controllers
             ViewBag.CurrentPage = page;
             return View(jobs);
         }
-         
-
 
         public async Task<IActionResult> Search(string jobtitle)
         {
             var user = await _userManager.GetUserAsync(User);
+
             var jobs = await _context.Jobs
-          .AsNoTracking() 
-          .Where(a => a.JobTitle.ToLower().Contains(jobtitle) ||
-                      a.Requirements.ToLower().Contains(jobtitle))
-          .ToListAsync(); if (user != null)
+                .AsNoTracking()
+                .Where(a => a.JobTitle.ToLower().Contains(jobtitle) ||
+                            a.Requirements.ToLower().Contains(jobtitle))
+                .ToListAsync();
+
+            if (user != null && !string.IsNullOrWhiteSpace(jobtitle))
+            {
+                var existingInterests = await _context.UserInterests
+                    .Where(u => u.UserId == user.Id)
+                    .OrderByDescending(u => u.Id)
+                    .ToListAsync();
+
+                bool alreadyExists = existingInterests
+                    .Any(i => i.Interest.ToLower() == jobtitle.ToLower());
+
+                if (!alreadyExists)
+                {
+                    if (existingInterests.Count > 3)
+                    {
+                        _context.UserInterests.Remove(existingInterests.First());
+                    }
+
+                    _context.UserInterests.Add(new UserInterest
+                    {
+                        UserId = user.Id,
+                        Interest = jobtitle
+                    });
+
+                    await _context.SaveChangesAsync();
+                }
+            }
+
+            if (user != null)
             {
                 var appliedJobIds = await _context.Applications
                     .Where(a => a.ApplicationUserId == user.Id)
                     .Select(a => a.JobId)
                     .ToListAsync();
-
                 ViewBag.AppliedJobIds = appliedJobIds;
                 ViewBag.CurrentUserId = user.Id;
             }
@@ -150,17 +179,15 @@ namespace JobHunter.Controllers
                 ViewBag.AppliedJobIds = new List<int>();
                 ViewBag.CurrentUserId = null;
             }
+
             return View(jobs);
         }
 
-
-    
         [Authorize]
         public IActionResult Create()
         {
             return View();
         }
-
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -169,7 +196,6 @@ namespace JobHunter.Controllers
             var user = await _userManager.GetUserAsync(User);
             if (user == null)
                 return Unauthorized();
-
 
             if (imageFile == null || imageFile.Length == 0)
             {
@@ -187,7 +213,6 @@ namespace JobHunter.Controllers
                 return View(job);
             }
 
-
             var uploadPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads");
             if (!Directory.Exists(uploadPath))
                 Directory.CreateDirectory(uploadPath);
@@ -195,48 +220,38 @@ namespace JobHunter.Controllers
             var fileName = $"{user.Id}_{Guid.NewGuid()}{fileExtension}";
             var filePath = Path.Combine(uploadPath, fileName);
 
-
             using (var stream = new FileStream(filePath, FileMode.Create))
             {
                 await imageFile.CopyToAsync(stream);
             }
 
-
             job.ImagePath = $"/uploads/{fileName}";
             job.CreatedById = user.Id;
 
-            _context.Jobs.Add(job);
-            await _context.SaveChangesAsync();
+            await _jobService.CreateJobAsync(job);
+
             var version = await _cache.GetStringAsync("jobs_version") ?? "1";
             await _cache.SetStringAsync("jobs_version", (int.Parse(version) + 1).ToString());
-             
-            
+
             return RedirectToAction(nameof(MyPostedJobs));
         }
 
-  
         [Authorize]
         public async Task<IActionResult> MyPostedJobs()
         {
             var user = await _userManager.GetUserAsync(User);
-
-            var jobs = await _context.Jobs.Where(c => c.CreatedById == user.Id).ToListAsync();
+            var jobs = await _jobService.GetMyJobsAsync(user.Id);
             return View(jobs);
         }
- 
-            [Authorize]  
+
+        [Authorize]
         public async Task<IActionResult> Apply(int? id)
         {
-            if (id == null)
-            {
-                return NotFound();
-            }
+            if (id == null) return NotFound();
 
-            var job = await _context.Jobs.FindAsync(id);
-            if (job == null)
-            {
-                return NotFound();
-            }
+            var job = await _jobService.GetJobByIdAsync(id.Value);
+            if (job == null) return NotFound();
+
             return View(job);
         }
 
@@ -245,8 +260,7 @@ namespace JobHunter.Controllers
         public async Task<IActionResult> Apply(int jobId, IFormFile resumeFile)
         {
             var user = await _userManager.GetUserAsync(User);
-            var job = await _context.Jobs.FindAsync(jobId);
-
+            var job = await _jobService.GetJobByIdAsync(jobId);
 
             if (user == null || job == null || resumeFile == null)
             {
@@ -260,14 +274,12 @@ namespace JobHunter.Controllers
             if (fileExtension != ".pdf" || fileMimeType != "application/pdf")
             {
                 ModelState.AddModelError("resumeFile", "Only PDF files are allowed.");
-
                 return View("Apply", job);
             }
 
-   
             var existingApplication = await _context.Applications
-                                                  .FirstOrDefaultAsync(a => a.ApplicationUserId == user.Id && a.JobId == jobId);
-       
+                .FirstOrDefaultAsync(a => a.ApplicationUserId == user.Id && a.JobId == jobId);
+
             if (existingApplication != null)
             {
                 ModelState.AddModelError(string.Empty, "You have already applied for this job.");
@@ -276,14 +288,11 @@ namespace JobHunter.Controllers
 
             var uploadPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "resumes");
             if (!Directory.Exists(uploadPath))
-            {
                 Directory.CreateDirectory(uploadPath);
-            }
 
             var fileName = $"{user.Id}{jobId}_{Guid.NewGuid()}{fileExtension}";
             var filePath = Path.Combine(uploadPath, fileName);
 
-     
             using (var stream = new FileStream(filePath, FileMode.Create))
             {
                 await resumeFile.CopyToAsync(stream);
@@ -297,41 +306,82 @@ namespace JobHunter.Controllers
             };
 
             _context.Applications.Add(jobApplication);
+            await _context.SaveChangesAsync();
 
-
-             await _context.SaveChangesAsync();
-            
-             string subject = $"Application Confirmation: {job.JobTitle}";
+            string subject = $"Application Confirmation: {job.JobTitle}";
             string body = $@"
-    <div style='font-family: Arial, sans-serif; border: 1px solid #cadetblue; padding: 20px; border-radius: 10px; max-width: 600px;'>
-        <h2 style='color: cadetblue;'>Hello {user.FullName},</h2>
-        <p>We have successfully received your resume for the <strong>{job.JobTitle}</strong> position.</p>
-        <p>Our team will review your application and get back to you as soon as possible.</p>
-        <hr style='border: 0; border-top: 1px solid #eee; margin: 20px 0;'>
-        <p style='font-size: 0.8em; color: #777;'>Thank you for using the JobHunter platform.</p>
-    </div>";
+<div style='font-family: Arial, sans-serif; border: 1px solid #cadetblue; padding: 20px; border-radius: 10px; max-width: 600px;'>
+    <h2 style='color: cadetblue;'>Hello {user.FullName},</h2>
+    <p>We have successfully received your resume for the <strong>{job.JobTitle}</strong> position.</p>
+    <p>Our team will review your application and get back to you as soon as possible.</p>
+    <hr style='border: 0; border-top: 1px solid #eee; margin: 20px 0;'>
+    <p style='font-size: 0.8em; color: #777;'>Thank you for using the JobHunter platform.</p>
+</div>";
+
             await _emailService.SendEmailAsync(user.Email, subject, body);
 
-            
+            var notifApplicant = new Notification
+            {
+                UserId = user.Id,
+                Message = $"✅ We have successfully received your resume for the position {job.JobTitle} successfully!",
+                Url = "/Jobs/MyApplications"
+            };
+            _context.Notifications.Add(notifApplicant);
 
-            return RedirectToAction(nameof(MyApplications));
+            if (!string.IsNullOrEmpty(job.CreatedById))
+            {
+                var applicationsCount = await _context.Applications
+                    .CountAsync(a => a.JobId == jobId);
+
+                var notifEmployer = new Notification
+                {
+                    UserId = job.CreatedById,
+                    Message = $"📋 {applicationsCount} person have applied for your job {job.JobTitle}",
+                    Url = $"/Jobs/ViewApplications/{jobId}"
+                };
+                _context.Notifications.Add(notifEmployer);
+            }
+
+            await _context.SaveChangesAsync();
+
+            await _hubContext.Clients.User(user.Id).SendAsync(
+                "ReceiveNotification",
+                notifApplicant.Message,
+                1,
+                notifApplicant.Url
+            );
+
+            if (!string.IsNullOrEmpty(job.CreatedById))
+            {
+                var count = await _context.Applications.CountAsync(a => a.JobId == jobId);
+                await _hubContext.Clients.User(job.CreatedById).SendAsync(
+                    "ReceiveNotification",
+                    $"📋 {count} person have applied for your job {job.JobTitle}",
+                    count,
+                    $"/Jobs/ViewApplications/{jobId}"
+                );
+            }
+
+            return RedirectToAction(nameof(AllJobs));
         }
-         
+
         [Authorize]
         public async Task<IActionResult> MyApplications()
         {
             var user = await _userManager.GetUserAsync(User);
-            string userid = user.Id;
-            var ids = await _context.Applications.Where(a => a.ApplicationUserId == userid).Select(a => a.JobId).ToListAsync();
-            var jobs = _context.Jobs.Where(a => ids.Contains(a.Id)).ToList();
-
+            var ids = await _context.Applications
+                .Where(a => a.ApplicationUserId == user.Id)
+                .Select(a => a.JobId)
+                .ToListAsync();
+            var jobs = await _jobService.GetAllJobsAsync();
+            jobs = jobs.Where(j => ids.Contains(j.Id)).ToList();
             return View(jobs);
         }
 
         public async Task<IActionResult> ViewApplications(int id)
         {
             var currentUserId = _userManager.GetUserId(User);
-            var job = await _context.Jobs.FirstOrDefaultAsync(j => j.Id == id);
+            var job = await _jobService.GetJobByIdAsync(id);
 
             if (job == null) return NotFound();
             if (job.CreatedById != currentUserId) return Forbid();
@@ -344,9 +394,8 @@ namespace JobHunter.Controllers
             var requirementsText = (job.Requirements ?? "").ToLowerInvariant();
             var reqTokens = ExtractMeaningfulTokens(requirementsText);
 
-      
             var result = _mapper.Map<List<CvScoreItem>>(applications);
- 
+
             foreach (var item in result)
             {
                 if (!string.IsNullOrEmpty(item.ResumeFilePath) && reqTokens.Any())
@@ -370,99 +419,31 @@ namespace JobHunter.Controllers
             return View(result);
         }
 
-
-        private string ReadPdfText(string fullPath)
-        {
-            var sb = new StringBuilder();
-            using (var reader = new iTextSharp.text.pdf.PdfReader(fullPath))
-            {
-                for (int i = 1; i <= reader.NumberOfPages; i++)
-                {
-                    sb.AppendLine(iTextSharp.text.pdf.parser.PdfTextExtractor.GetTextFromPage(reader, i));
-                }
-            }
-            return sb.ToString();
-        }
-
-        private List<string> ExtractMeaningfulTokens(string text)
-        {
-            if (string.IsNullOrWhiteSpace(text)) return new();
-
-            var stopWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-    {
-        "the","and","or","in","of","to","a","an","is","are","for","with","on",
-        "at","by","from","as","be","this","that","have","has","will","should",
-        "must","can","may","not","no","but","we","our","your","its","you",
-        "experience","required","preferred","ability","knowledge","working",
-        "strong","good","excellent","proficient","minimum","years","year",
-        "month","months","work","job","position","role","team","skills","skill"
-    };
-
-            var tokens = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-           
-            foreach (Match m in Regex.Matches(text, @"[a-z#\+\.]{2,}(?:\s+[a-z#\+\.]{2,}){1,2}"))
-            {
-                var phrase = m.Value.Trim();
-                if (phrase.Split(' ').All(w => !stopWords.Contains(w)) && phrase.Length >= 4)
-                    tokens.Add(phrase);
-            }
-
- 
-            foreach (Match m in Regex.Matches(text, @"[a-z#\+][a-z0-9#\+\.\-]{1,}"))
-            {
-                var word = m.Value.Trim();
-                if (!stopWords.Contains(word) && word.Length >= 2)
-                    tokens.Add(word);
-            }
-
-    
-            foreach (Match m in Regex.Matches(text, @"[\u0600-\u06FF]{3,}"))
-            {
-                var word = m.Value.Trim();
-                if (!stopWords.Contains(word))
-                    tokens.Add(word);
-            }
-
-            return tokens.ToList();
-        }
-
-
-    
+        [Authorize]
         public async Task<IActionResult> Edit(int? id)
         {
             if (id == null) return NotFound();
 
-            var job = await _context.Jobs.FirstOrDefaultAsync(j => j.Id == id);
+            var job = await _jobService.GetJobByIdAsync(id.Value);
             if (job == null) return NotFound();
 
             var currentUserId = _userManager.GetUserId(User);
- 
-            if (job.CreatedById != currentUserId)
-            {
-                return Forbid();
-            }
+            if (job.CreatedById != currentUserId) return Forbid();
 
             return View(job);
         }
 
-       
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, Job job, IFormFile imageFile)
         {
-            if (id != job.Id)
-            {
-                return NotFound();
-            }
+            if (id != job.Id) return NotFound();
 
             var user = await _userManager.GetUserAsync(User);
-            if (user == null)
-                return Unauthorized();
+            if (user == null) return Unauthorized();
 
-            var existingJob = await _context.Jobs.FindAsync(id);
-            if (existingJob == null)
-                return NotFound();
+            var existingJob = await _jobService.GetJobByIdAsync(id);
+            if (existingJob == null) return NotFound();
 
             ModelState.Remove("imageFile");
 
@@ -488,9 +469,7 @@ namespace JobHunter.Controllers
                 {
                     var oldImagePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", existingJob.ImagePath.TrimStart('/'));
                     if (System.IO.File.Exists(oldImagePath))
-                    {
                         System.IO.File.Delete(oldImagePath);
-                    }
                 }
 
                 var fileName = $"{user.Id}_{Guid.NewGuid()}{fileExtension}";
@@ -512,82 +491,120 @@ namespace JobHunter.Controllers
             {
                 try
                 {
-                    job.CreatedById = user.Id;
-
-                    existingJob.JobTitle = job.JobTitle;                    
+                    existingJob.JobTitle = job.JobTitle;
                     existingJob.Requirements = job.Requirements;
                     existingJob.ImagePath = job.ImagePath;
+                    existingJob.CreatedById = user.Id;
 
-                    await _context.SaveChangesAsync();
+                    await _jobService.UpdateJobAsync(existingJob);
+
                     var version = await _cache.GetStringAsync("jobs_version") ?? "1";
                     await _cache.SetStringAsync("jobs_version", (int.Parse(version) + 1).ToString());
                 }
                 catch (DbUpdateConcurrencyException)
                 {
-                    if (!JobExists(job.Id))
-                    {
+                    if (!await _jobService.JobExistsAsync(job.Id))
                         return NotFound();
-                    }
                     else
-                    {
                         throw;
-                    }
                 }
                 return RedirectToAction(nameof(MyPostedJobs));
             }
             return View(job);
         }
-  
+
         public async Task<IActionResult> Delete(int? id)
         {
-            if (id == null)
-            {
-                return NotFound();
-            }
+            if (id == null) return NotFound();
 
-            var job = await _context.Jobs
-                .FirstOrDefaultAsync(m => m.Id == id);
-            if (job == null)
-            {
-                return NotFound();
-            }
+            var job = await _jobService.GetJobByIdAsync(id.Value);
+            if (job == null) return NotFound();
+
             var currentUserId = _userManager.GetUserId(User);
-
-            if (job.CreatedById != currentUserId)
-            {
+            if (job.CreatedById != currentUserId && !User.IsInRole("Admin"))
                 return Forbid();
-            }
 
             return View(job);
         }
- 
+
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
-            var job = await _context.Jobs.FindAsync(id);
-            if (job != null)
-            {
-                _context.Jobs.Remove(job);
-            }
+            await _jobService.DeleteJobAsync(id);
 
-            await _context.SaveChangesAsync();
             var version = await _cache.GetStringAsync("jobs_version") ?? "1";
             await _cache.SetStringAsync("jobs_version", (int.Parse(version) + 1).ToString());
-            return RedirectToAction(nameof(MyPostedJobs));
+
+            return RedirectToAction(nameof(AllJobs));
         }
 
-        private bool JobExists(int id)
+        public async Task<IActionResult> Details(int? id)
         {
-            return _context.Jobs.Any(e => e.Id == id);
+            if (id == null) return NotFound();
+
+            var job = await _jobService.GetJobByIdAsync(id.Value);
+            if (job == null) return NotFound();
+
+            return View(job);
         }
 
         public IActionResult CV()
         {
             return View();
+        }
 
+        private string ReadPdfText(string fullPath)
+        {
+            var sb = new StringBuilder();
+            using (var reader = new PdfReader(fullPath))
+            {
+                for (int i = 1; i <= reader.NumberOfPages; i++)
+                {
+                    sb.AppendLine(pdfParser.PdfTextExtractor.GetTextFromPage(reader, i));
+                }
+            }
+            return sb.ToString();
+        }
+
+        private List<string> ExtractMeaningfulTokens(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return new();
+
+            var stopWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "the","and","or","in","of","to","a","an","is","are","for","with","on",
+                "at","by","from","as","be","this","that","have","has","will","should",
+                "must","can","may","not","no","but","we","our","your","its","you",
+                "experience","required","preferred","ability","knowledge","working",
+                "strong","good","excellent","proficient","minimum","years","year",
+                "month","months","work","job","position","role","team","skills","skill"
+            };
+
+            var tokens = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (Match m in Regex.Matches(text, @"[a-z#\+\.]{2,}(?:\s+[a-z#\+\.]{2,}){1,2}"))
+            {
+                var phrase = m.Value.Trim();
+                if (phrase.Split(' ').All(w => !stopWords.Contains(w)) && phrase.Length >= 4)
+                    tokens.Add(phrase);
+            }
+
+            foreach (Match m in Regex.Matches(text, @"[a-z#\+][a-z0-9#\+\.\-]{1,}"))
+            {
+                var word = m.Value.Trim();
+                if (!stopWords.Contains(word) && word.Length >= 2)
+                    tokens.Add(word);
+            }
+
+            foreach (Match m in Regex.Matches(text, @"[\u0600-\u06FF]{3,}"))
+            {
+                var word = m.Value.Trim();
+                if (!stopWords.Contains(word))
+                    tokens.Add(word);
+            }
+
+            return tokens.ToList();
         }
     }
 }
-
-

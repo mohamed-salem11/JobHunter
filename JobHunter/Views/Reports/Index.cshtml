@@ -1,0 +1,66 @@
+﻿@model IEnumerable<JobHunter.Domain.Entities.Report>
+
+<div class="container mt-4">
+    <h2 class="mb-4" style="color: cadetblue;"><i class="fa-solid fa-flag me-2"></i> Reports Management</h2>
+
+    <div class="table-responsive shadow-sm rounded">
+        <table class="table table-hover align-middle bg-white">
+            <thead style="background-color: cadetblue; color: white;">
+                <tr>
+                    <th>Reporter</th>
+                    <th>Target Job</th>
+                    <th>Description</th>
+                    <th>Date</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model)
+                {
+                    <tr class="@(item.IsResolved ? "table-light" : "")">
+                        <td>@item.User.FullName</td>
+@*                         <td><span class="text-primary">@item.Job?.JobTitle</span></td>
+ *@
+                        <td>
+                            @if (item.Job != null)
+                            {
+                                <a asp-controller="Jobs" asp-action="Details" asp-route-id="@item.JobId"
+                                   class="text-decoration-none fw-bold" style="color: cadetblue;">
+                                    <i class="fa-solid fa-link small me-1"></i> @item.Job.JobTitle
+                                </a>
+                            }
+                            else
+                            {
+                                <span class="text-muted">Deleted Job</span>
+                            }
+                        </td>
+                        <td style="max-width: 250px;" class="text-truncate">@item.Description</td>
+                        <td>@item.CreatedAt.ToShortDateString()</td>
+                        <td>
+                            @if (item.IsResolved)
+                            {
+                                <span class="badge bg-success">Resolved</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-warning text-dark">Pending</span>
+                            }
+                        </td>
+                        <td>
+                            @if (!item.IsResolved)
+                            {
+                                <form asp-action="MarkAsResolved" method="post">
+                                    <input type="hidden" name="id" value="@item.Id" />
+                                    <button type="submit" class="btn btn-sm text-white" style="background-color: cadetblue;">
+                                        Mark Done
+                                    </button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

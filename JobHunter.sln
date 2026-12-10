@@ -1,9 +1,15 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
-VisualStudioVersion = 17.14.36310.24 d17.14
+VisualStudioVersion = 17.14.36310.24
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JobHunter", "JobHunter\JobHunter.csproj", "{E78C4BF1-6752-4A58-8402-9FD1C1BAE08E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JobHunter.Domain", "JobHunter.Domain\JobHunter.Domain.csproj", "{511648A7-A601-4837-831C-067B7BA02D06}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JobHunter.Application", "JobHunter.Application\JobHunter.Application.csproj", "{1CBF6C5E-D7AE-4F2D-9520-78D69B832341}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JobHunter.Infrastructure", "JobHunter.Infrastructure\JobHunter.Infrastructure.csproj", "{B6C6E000-6098-4BD1-9DFC-F110D1BA303D}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -15,6 +21,18 @@ Global
 		{E78C4BF1-6752-4A58-8402-9FD1C1BAE08E}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{E78C4BF1-6752-4A58-8402-9FD1C1BAE08E}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{E78C4BF1-6752-4A58-8402-9FD1C1BAE08E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{511648A7-A601-4837-831C-067B7BA02D06}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{511648A7-A601-4837-831C-067B7BA02D06}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{511648A7-A601-4837-831C-067B7BA02D06}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{511648A7-A601-4837-831C-067B7BA02D06}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1CBF6C5E-D7AE-4F2D-9520-78D69B832341}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1CBF6C5E-D7AE-4F2D-9520-78D69B832341}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1CBF6C5E-D7AE-4F2D-9520-78D69B832341}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1CBF6C5E-D7AE-4F2D-9520-78D69B832341}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B6C6E000-6098-4BD1-9DFC-F110D1BA303D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B6C6E000-6098-4BD1-9DFC-F110D1BA303D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B6C6E000-6098-4BD1-9DFC-F110D1BA303D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B6C6E000-6098-4BD1-9DFC-F110D1BA303D}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using JobHunter.Models;
+using JobHunter.Domain.Entities;
 using Microsoft.AspNetCore.Mvc;
 
 namespace JobHunter.Controllers

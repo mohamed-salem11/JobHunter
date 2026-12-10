@@ -1,77 +1,134 @@
-﻿<!DOCTYPE html>
+﻿@using Microsoft.EntityFrameworkCore
+@using JobHunter.Domain.Entities;
 
+<!DOCTYPE html>
 <html lang="en">
-
 <head>
-
     <meta charset="utf-8" />
-
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-
     <title>@ViewData["Title"] - EmploymentPlatform</title>
-
-
-
-    <!-- Bootstrap CSS -->
-
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-
-
-
-
-
-
-
-    <!-- Bootstrap Icons -->
-
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" />
-
-
-
-    <!-- Font Awesome -->
-
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
-
-
-
-    <!-- Custom CSS -->
-
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-
     <link rel="stylesheet" href="~/EmploymentPlatform.styles.css" asp-append-version="true" />
-
-
-
     <style>
-
-        footer a:hover {
-            color: #ffc107 !important;
-        }
-
-
-
-        footer p {
-            font-size: 1rem;
-        }
-
-
-
-        .navbar-nav .nav-item {
-            margin-left: 15px;
-            margin-right: 15px;
-        }
-
-
-
         html {
             height: 100%;
             margin: 0;
             padding: 0;
             background-color: cadetblue;
             overflow-y: scroll;
+            scrollbar-gutter: stable;
         }
 
+        .navbar {
+            min-height: 56px;
+            padding-top: 0 !important;
+            padding-bottom: 0 !important;
+        }
 
+        .navbar-nav {
+            align-items: center;
+            min-height: 56px;
+        }
+
+            .navbar-nav .nav-item {
+                display: flex;
+                align-items: center;
+                min-height: 56px;
+                margin: 0 2px;
+            }
+
+            .navbar-nav .nav-link {
+                display: inline-flex !important;
+                align-items: center !important;
+                gap: 5px;
+                padding: 0 10px !important;
+                height: 56px !important;
+                line-height: 56px !important;
+                white-space: nowrap;
+                color: white !important;
+                font-size: 14px;
+                text-decoration: none;
+                transition: background .2s;
+                border-radius: 0;
+            }
+
+                .navbar-nav .nav-link:hover {
+                    background: rgba(255,255,255,0.12);
+                }
+
+        .notif-btn {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 56px;
+            color: white;
+            text-decoration: none;
+            transition: background .2s;
+            flex-shrink: 0;
+            border-radius: 0;
+        }
+
+            .notif-btn:hover {
+                background: rgba(255,255,255,0.12);
+                color: white;
+            }
+
+            .notif-btn .bi-bell-fill {
+                font-size: 1.1rem;
+                line-height: 1;
+            }
+
+        .notif-badge {
+            position: absolute;
+            top: 10px;
+            right: 4px;
+            min-width: 17px;
+            height: 17px;
+            border-radius: 9px;
+            background: #e74c3c;
+            color: white;
+            font-size: 10px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 4px;
+            border: 2px solid cadetblue;
+            line-height: 1;
+        }
+
+        .search-form {
+            display: flex;
+            align-items: center;
+            height: 56px;
+            padding: 0 6px;
+        }
+
+            .search-form input {
+                height: 32px !important;
+                font-size: 13px;
+                max-width: 175px;
+                border: none;
+                border-radius: 6px;
+            }
+
+                .search-form input:focus {
+                    outline: none;
+                    box-shadow: 0 0 0 2px rgba(255,255,255,0.4);
+                }
+
+        footer a:hover {
+            color: #ffc107 !important;
+        }
+
+        footer p {
+            font-size: 1rem;
+        }
 
         .contact-item {
             display: flex;
@@ -92,241 +149,301 @@
 
         @@media (min-width: 576px) {
             .collapse {
-               visibility:visible !important
-           }
-
+                visibility: visible !important;
+            }
         }
 
         .navbar-collapse.collapse.show {
-            visibility: visible !important
+            visibility: visible !important;
+        }
+
+        .dropdown-item:active,
+        .dropdown-item:focus,
+        .dropdown-item.active {
+            background-color: transparent !important;
+            color: cadetblue !important;
+            box-shadow: none !important;
+        }
+
+        .dropdown-item:hover {
+            background-color: #f8f9fa !important;
+            color: cadetblue !important;
+        }
+
+        @@media (max-width: 575px) {
+            .navbar-nav .nav-item {
+                min-height: unset;
+            }
+
+            .navbar-nav .nav-link {
+                height: auto !important;
+                line-height: 1.5 !important;
+                padding: 8px 12px !important;
+            }
+
+            .notif-btn {
+                height: auto;
+                width: auto;
+                padding: 8px 12px;
+            }
+
+            .search-form {
+                height: auto;
+                padding: 8px 12px;
+            }
         }
     </style>
-
 </head>
+@inject Microsoft.AspNetCore.Identity.UserManager<JobHunter.Models.ApplicationUser> UserManager
 
-<body class="d-flex flex-column min-vh-100">
+@{
+            var currentUser = await UserManager.GetUserAsync(User);
+            var roles = currentUser != null ? await UserManager.GetRolesAsync(currentUser) : new List<string>();
+}
+@inject Microsoft.AspNetCore.Identity.UserManager<JobHunter.Domain.Entities.ApplicationUser> UserManager
+@inject JobHunter.Infrastructure.Data.JobHunterContext DbContext
+@{
+                  currentUser = await UserManager.GetUserAsync(User);
+
+                    List<JobHunter.Domain.Entities.Notification> userNotifications = new();
+                int unreadCount = 0;
+
+              if (currentUser != null)
+            {
+                             userNotifications = await DbContext.Notifications
+                                                         .Where(n => n.UserId == currentUser.Id)
+                                                         .OrderByDescending(n => n.CreatedAt)
+                                                         .ToListAsync();
+
+                             unreadCount = userNotifications.Count(n => !n.IsRead);
+            }
+
+                         if (unreadCount > 0)
+                        {
+                                        foreach (var notif in userNotifications)
+                                        {
+                                                        notif.IsRead = true;
+                                        }
+                                        await DbContext.SaveChangesAsync();
+                        }
+        }
+
+<body class="d-flex flex-column min-vh-100" data-user-id="@(currentUser?.Id ?? "")">
+    <headerJob Hunter></headerJob>
+    <nav class="navbar navbar-expand-sm" style="background-color: cadetblue;">
+        <div class="container-fluid">
+            @await Html.PartialAsync("_LoginPartial")
+            <!-- Brand -->
+            <a class="navbar-brand text-white fw-bold" asp-controller="Home" asp-action="Index"
+               style="font-size:15px; padding: 0 12px; height:56px; display:inline-flex; align-items:center;">
+                Job Hunter
+            </a>
 
 
+            @if (User.Identity.IsAuthenticated && (User.IsInRole("Admin") || User.IsInRole("SuperAdmin")))
+            {
+                <div class="dropdown d-inline-block">
+                    <a class="nav-link dropdown-toggle text-white" href="#" id="adminDashboard" role="button"
+                       data-bs-toggle="dropdown" aria-expanded="false"
+                       style="font-size: 14px; height: 56px; display: inline-flex; align-items: center; background: transparent; padding: 0 15px; border-radius: 0;">
+                        <i class="fa-solid fa-gauge-high me-1"></i> Admin Dashboard
+                    </a>
 
-    <!-- Header -->
+                    <ul class="dropdown-menu shadow border-0 py-2" aria-labelledby="adminDashboard"
+                        style="background-color: white; border-radius: 8px; min-width: 180px; margin-top: 0;">
 
-    <header>
-
-        <nav class="navbar navbar-expand-sm" style="background-color: cadetblue;">
-
-            <div class="container-fluid">
-
-
-
-                @await Html.PartialAsync("_LoginPartial")
-
-
-
-                <!-- Center: Brand -->
-
-                <a class="navbar-brand text-white" asp-controller="Home" asp-action="Index">Job Hunter</a>
-
-
-
-                <!-- Mobile Toggle -->
-
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent"
-                        aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
-
-                    <span class="navbar-toggler-icon"></span>
-
-                </button>
-
-
-
-                <!-- Right: Main Nav -->
-
-                <div class="collapse navbar-collapse" id="navbarSupportedContent">
-
-                    <ul class="navbar-nav ms-auto">
-
-                        <li class="nav-item">
-
-                            <a class="nav-link text-white" asp-controller="Home" asp-action="Index">
-
-                                <i class="bi bi-house-door"></i> Home
-
+                        <li>
+                            <a class="dropdown-item py-2" asp-controller="Jobs" asp-action="AllJobs"
+                               style="color: cadetblue; font-size: 14px; font-weight: 500;">
+                                <i class="fa-solid fa-briefcase me-2"></i> Jobs
                             </a>
-
                         </li>
 
-
-
-                        <li class="nav-item">
-
-                            <a class="nav-link text-white" asp-controller="Jobs" asp-action="CV">
-
-                                <i class="bi-pencil-square"></i> CV Builder
-
+                        <li>
+                            <a class="dropdown-item py-2" asp-controller="Reports" asp-action="Index"
+                               style="color: cadetblue; font-size: 14px; font-weight: 500;">
+                                <i class="fa-solid fa-flag me-2"></i> Reports
                             </a>
-
                         </li>
 
-                        <li class="nav-item">
-
-                            <a class="nav-link text-white" asp-controller="Jobs" asp-action="AllJobs">
-
-                                <i class="fa-solid fa-briefcase"></i> Jobs
-
-                            </a>
-
-                        </li>
-
-
-
-                        <li class="nav-item">
-
-                            <a class="nav-link text-white" asp-controller="Jobs" asp-action="MyPostedJobs">
-
-                                <i class=" fas fa-briefcase"></i> My Jobs
-
-                            </a>
-
-                        </li>
-
-
-
-                        <li class="nav-item d-flex align-items-center">
-
-                            <form asp-controller="Jobs" asp-action="Search" method="get" class="d-flex m-0">
-
-                                <input type="text" name="jobtitle" class="form-control form-control-sm me-2" placeholder="Search jobs..." style="max-width: 200px;" />
-
-                                <button type="submit" class="btn btn-outline-light btn-sm">
-
-                                    <i class="fa-solid fa-magnifying-glass"></i>
-
-                                </button>
-
-                            </form>
-
-                        </li>
-
-
-
-
-
-                        <li class="nav-item">
-
-                            <a class="nav-link text-white" asp-controller="Jobs" asp-action="Create">
-
-                                <i class="fa-solid fa-user-plus"></i> Hire
-
-                            </a>
-
-                        </li>
-
-
-
+                        @if (User.IsInRole("SuperAdmin"))
+                        {
+                            <li><hr class="dropdown-divider" style="border-color: #eee;"></li>
+                            <li>
+                                <a class="dropdown-item py-2" asp-controller="UserManagement" asp-action="Index"
+                                   style="color: cadetblue; font-size: 14px; font-weight: bold;">
+                                    <i class="fa-solid fa-user-shield me-2"></i> Assign Admin
+                                </a>
+                            </li>
+                        }
                     </ul>
-
-
-
-
-
                 </div>
+            }
 
+
+            <!-- Mobile Toggle -->
+            <button class="navbar-toggler" type="button"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#navbarSupportedContent"
+                    aria-controls="navbarSupportedContent"
+                    aria-expanded="false"
+                    aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarSupportedContent">
+                <ul class="navbar-nav ms-auto align-items-center">
+
+                    @if (User.Identity.IsAuthenticated)
+                    {
+                        <li class="nav-item dropdown">
+                            <a class="nav-link position-relative" href="javascript:void(0)"
+                               id="notificationsDropdown" role="button"
+                               data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="bi bi-bell-fill" style="font-size: 1.2rem;"></i>
+
+                                @if (unreadCount > 0)
+                                {
+                                    <span class="notif-badge" id="notifBadge">
+                                        @(unreadCount > 99 ? "99+" : unreadCount.ToString())
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="notif-badge" id="notifBadge" style="display:none;">0</span>
+                                }
+                            </a>
+
+                            <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0"
+                                aria-labelledby="notificationsDropdown" style="min-width: 320px; max-height: 450px; overflow-y: auto;">
+
+                                <li class="dropdown-header fw-bold text-center border-bottom pb-2">Notifications</li>
+
+                                @if (userNotifications != null && userNotifications.Any())
+                                {
+                                    @foreach (var notif in userNotifications)
+                                    {
+                                        <li>
+                                            <a class="dropdown-item py-3 @(notif.IsRead ? "" : "bg-light fw-bold")"
+                                               href="@notif.Url" style="border-bottom: 1px solid #f8f9fa;">
+                                                <div class="d-flex align-items-start">
+                                                    <div class="flex-grow-1">
+                                                        <div class="text-wrap" style="font-size: 0.9rem; line-height: 1.4;">
+                                                            @notif.Message
+                                                        </div>
+                                                        <small class="text-muted d-block mt-1" style="font-size: 0.75rem;">
+                                                            <i class="bi bi-clock me-1"></i>@notif.CreatedAt.ToString("MMM dd, h:mm tt")
+                                                        </small>
+                                                    </div>
+                                                    @if (!notif.IsRead)
+                                                    {
+                                                        <span class="badge bg-primary rounded-circle p-1 ms-2" style="width: 8px; height: 8px;"> </span>
+                                                    }
+                                                </div>
+                                            </a>
+                                        </li>
+                                    }
+                                }
+                                else
+                                {
+                                    <li id="notifList">
+                                        <div class="dropdown-item text-muted text-center py-4">
+                                            <i class="bi bi-bell-slash d-block fs-2 mb-2"></i>
+                                            <span>"No notifications at the moment   </span>
+                                        </div>
+                                    </li>
+                                }
+
+                                                 
+                            </ul>
+                        </li>
+                    }
+                    <!-- CV Builder -->
+                    <li class="nav-item">
+                        <a class="nav-link" asp-controller="Jobs" asp-action="CV">
+                            <i class="bi bi-pencil-square"></i> CV Builder
+                        </a>
+                    </li>
+
+                    <!-- Jobs -->
+                    <li class="nav-item">
+                        <a class="nav-link" asp-controller="Jobs" asp-action="AllJobs">
+                            <i class="fa-solid fa-briefcase"></i> Jobs
+                        </a>
+                    </li>
+
+                    <!-- My Jobs -->
+                    <li class="nav-item">
+                        <a class="nav-link" asp-controller="Jobs" asp-action="MyPostedJobs">
+                            <i class="fas fa-list-alt"></i> My Jobs
+                        </a>
+                    </li>
+
+                    <!-- Search -->
+                    <li class="nav-item">
+                        <form asp-controller="Jobs" asp-action="Search" method="get" class="search-form">
+                            <input type="text"
+                                   name="jobtitle"
+                                   class="form-control"
+                                   placeholder="Search jobs..." />
+                        </form>
+                    </li>
+
+                    <!-- Hire -->
+                    <li class="nav-item">
+                        <a class="nav-link" asp-controller="Jobs" asp-action="Create">
+                            <i class="fa-solid fa-user-plus"></i> Hire
+                        </a>
+                    </li>
+
+                </ul>
             </div>
-
-        </nav>
-
+        </div>
+    </nav>
     </header>
 
-
-
-    <!-- Main content -->
-
+    <!-- Main -->
     <div class="container mt-3">
-
         <main role="main" class="pb-3">
-
             @RenderBody()
-
         </main>
-
     </div>
 
-
-
-
-
     <!-- Footer -->
-
     <footer class="footer" style="background-color: cadetblue; color: white; margin-top: auto; padding: 2rem 0;">
-
         <div class="container">
-
             <div class="row justify-content-center text-center align-items-start">
-
-                <!-- Contact Us aligned with About Us -->
-
                 <div class="col-md-3 text-md-start mb-md-0 pt-2">
-
                     <h5 class="text-white fs-5 fw-bold mb-3">Contact Us</h5>
-
                     <div class="d-flex flex-column">
-
                         <a href="mailto:mghnam2022@gmail.com" class="contact-item text-decoration-none">
-
                             <i class="bi bi-envelope"></i>
-
                             <span>mghnam2022@gmail.com</span>
-
                         </a>
-
                         <a href="https://eg.linkedin.com/in/mohamed-salem-781a66291" target="_blank" class="contact-item text-decoration-none">
-
                             <i class="bi bi-linkedin"></i>
-
                             <span>LinkedIn Profile</span>
-
                         </a>
-
                     </div>
-
                 </div>
-
-
-
-                <!-- About Us centered with its content -->
-
                 <div class="col-md-5 text-center">
-
                     <h5 class="text-white d-block mb-2 fs-5 fw-bold">About Us</h5>
-
                     <p class="small text-white mb-1">We connect job seekers with top companies.</p>
-
                     <p class="small text-white">Your gateway to career opportunities.</p>
-
                 </div>
-
             </div>
-
         </div>
-
     </footer>
 
-
-
-    <!-- Scripts -->
-
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
-
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-
     <script src="~/js/site.js" asp-append-version="true"></script>
-
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/6.0.1/signalr.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
+ 
+    @if (User.Identity.IsAuthenticated)
+    {
+        <script src="~/js/notifications.js"></script>
+    }
 
     @await RenderSectionAsync("Scripts", required: false)
-
-
-
 </body>
-
 </html>
